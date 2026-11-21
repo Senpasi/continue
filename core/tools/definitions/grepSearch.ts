@@ -23,6 +23,11 @@ export const grepSearchTool: Tool = {
           description:
             "The regex pattern to search for within file contents. Use regex with alternation (e.g., 'word1|word2|word3') or character classes to find multiple potential words in a single search.",
         },
+        includePattern: {
+          type: "string",
+          description:
+            "Optional glob to restrict which files are searched, e.g. 'src/**/*.js' or '**/*.ts'. When set, only results from files matching this glob are returned.",
+        },
       },
     },
   },

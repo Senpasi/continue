@@ -30,6 +30,11 @@
   border-top: 1px solid white;
 }
 
+.tiptap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .tiptap img {
   height: auto;
   max-width: 96%;

@@ -39,8 +39,71 @@ function splitGrepResultsByFile(content: string): ContextItem[] {
   return contextItems;
 }
 
+// Convert a simple include glob (** / * / ?) into an anchored regex over the
+// file path. Works for the common cases models emit: "src/**/*.js", "**/*.ts",
+// "src/dir/*.vue". Windows backslashes are normalized to forward slashes.
+function globToRegex(glob: string): RegExp {
+  const g = glob.replace(/\\/g, "/");
+  let re = "";
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === "*") {
+      if (g[i + 1] === "*") {
+        // "**" crosses path separators
+        re += ".*";
+        i++; // consume the second '*'
+        if (g[i + 1] === "/") i++; // consume optional '/' after '**'
+      } else {
+        // "*" does not cross path separators
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else if ("\\^$.|+()[]{}".includes(c)) {
+      re += "\\" + c;
+    } else {
+      re += c;
+    }
+  }
+  return new RegExp("^" + re.replace(/^\.\//, "") + "$");
+}
+
+function pathMatchesGlob(path: string, glob: string): boolean {
+  const p = path.replace(/\\/g, "/").replace(/^\.\//, "");
+  const g = glob.replace(/\\/g, "/").replace(/^\.\//, "");
+  // bare "*.ext" should match at any depth
+  if (!g.includes("/")) {
+    const base = p.split("/").at(-1) ?? "";
+    return globToRegex(g).test(base) || globToRegex("**/" + g).test(p);
+  }
+  return globToRegex(g).test(p);
+}
+
+// Filter raw ripgrep (heading-mode) output, keeping only file blocks whose path
+// matches the include glob. A file block starts at a path-header line ("./a/b" on
+// Unix or ".\a\b" on Windows); the separator "--" only splits match-groups and
+// must NOT be treated as a file boundary. Robust to CRLF.
+function filterResultsByGlob(raw: string, glob: string): string {
+  const lines = raw.split(/\r?\n/);
+  const isHeader = (l: string) => /^\.[/\\]/.test(l);
+
+  const out: string[] = [];
+  let keepCurrent = false;
+  for (const line of lines) {
+    if (isHeader(line)) {
+      keepCurrent = pathMatchesGlob(line.trim(), glob);
+    }
+    if (keepCurrent) out.push(line);
+  }
+  return out.join("\n");
+}
+
 export const grepSearchImpl: ToolImpl = async (args, extras) => {
   const rawQuery = getStringArg(args, "query");
+  const includePattern =
+    typeof args?.includePattern === "string" && args.includePattern.trim()
+      ? args.includePattern.trim()
+      : undefined;
 
   const { query, warning } = prepareQueryForRipgrep(rawQuery);
 
@@ -68,6 +131,10 @@ export const grepSearchImpl: ToolImpl = async (args, extras) => {
       ContinueErrorReason.SearchExecutionFailed,
       errorMessage,
     );
+  }
+
+  if (includePattern) {
+    results = filterResultsByGlob(results, includePattern);
   }
 
   const { formatted, numResults, truncated } = formatGrepSearchResults(
