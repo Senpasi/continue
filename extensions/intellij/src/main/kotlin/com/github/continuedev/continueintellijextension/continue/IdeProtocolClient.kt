@@ -306,16 +306,28 @@ class IdeProtocolClient(
                     "showToast" -> {
                         val jsonArray = dataElement.asJsonArray
 
+                        fun safeJsonToString(element: com.google.gson.JsonElement?): String {
+                            if (element == null || element.isJsonNull) {
+                                return ""
+                            }
+
+                            return try {
+                                if (element.isJsonPrimitive) element.asString else element.toString()
+                            } catch (_: UnsupportedOperationException) {
+                                element.toString()
+                            }
+                        }
+
                         // Get toast type from first element, default to INFO if invalid
-                        val typeStr = if (jsonArray.size() > 0) jsonArray[0].asString else ToastType.INFO.value
+                        val typeStr = if (jsonArray.size() > 0) safeJsonToString(jsonArray[0]) else ToastType.INFO.value
                         val type = ToastType.values().find { it.value == typeStr } ?: ToastType.INFO
 
                         // Get message from second element
-                        val message = if (jsonArray.size() > 1) jsonArray[1].asString else ""
+                        val message = if (jsonArray.size() > 1) safeJsonToString(jsonArray[1]) else ""
 
                         // Get remaining elements as otherParams
                         val otherParams = if (jsonArray.size() > 2) {
-                            jsonArray.drop(2).map { it.asString }.toTypedArray()
+                            jsonArray.drop(2).map { safeJsonToString(it) }.toTypedArray()
                         } else {
                             emptyArray()
                         }
