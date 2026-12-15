@@ -488,7 +488,7 @@ export type FileSymbolMap = Record<string, SymbolWithRange[]>;
 export interface PromptLog {
   modelTitle: string;
   modelProvider: string;
-  prompt: string;
+  prompt?: string;
   completion: string;
 }
 
