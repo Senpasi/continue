@@ -6,6 +6,12 @@ import {
 } from "../../../components/mainInput/belowMainInput/ContextItemsPeek";
 import { IdeMessengerContext } from "../../../context/IdeMessenger";
 import { ToggleWithIcon } from "./ToggleWithIcon";
+import {
+  ArgsItems,
+  ArgsToggleIcon,
+  OutputItems,
+  OutputToggleIcon,
+} from "./ToolCallArgs";
 import { ToolCallStatusMessage } from "./ToolCallStatusMessage";
 import { ToolTruncateHistoryIcon } from "./ToolTruncateHistoryIcon";
 import { toolCallStateToContextItems } from "./utils";
@@ -30,6 +36,27 @@ export function SimpleToolCallUI({
   }, [toolCallState]);
 
   const [open, setOpen] = useState(false);
+  const [showArgs, setShowArgs] = useState(false);
+  const argsEntries = useMemo(() => {
+    const parsedArgs = toolCallState.parsedArgs;
+    if (!parsedArgs || typeof parsedArgs !== "object") return [];
+    return Object.entries(parsedArgs).map(
+      ([key, value]) =>
+        [key, typeof value === "string" ? value : JSON.stringify(value)] as [
+          string,
+          string,
+        ],
+    );
+  }, [toolCallState.parsedArgs]);
+
+  const [showOutput, setShowOutput] = useState(false);
+  const outputEntries = useMemo(() => {
+    const output = toolCallState.output;
+    if (!output || output.length === 0) return [];
+    return output
+      .filter((item) => !item.hidden)
+      .map((item) => ({ name: item.name ?? "", content: item.content ?? "" }));
+  }, [toolCallState.output]);
 
   const isToggleable = shownContextItems.length > 1;
   const isSingleItem = shownContextItems.length === 1;
@@ -63,10 +90,29 @@ export function SimpleToolCallUI({
           <ToolCallStatusMessage tool={tool} toolCallState={toolCallState} />
         </div>
 
-        {!!toolCallState.output?.length && (
-          <ToolTruncateHistoryIcon historyIndex={historyIndex} />
-        )}
+        <div className="flex flex-row items-center gap-1">
+          {argsEntries.length > 0 && (
+            <ArgsToggleIcon isShowing={showArgs} setIsShowing={setShowArgs} />
+          )}
+          {outputEntries.length > 0 && (
+            <OutputToggleIcon
+              isShowing={showOutput}
+              setIsShowing={setShowOutput}
+            />
+          )}
+          {!!toolCallState.output?.length && (
+            <ToolTruncateHistoryIcon historyIndex={historyIndex} />
+          )}
+        </div>
       </div>
+
+      {argsEntries.length > 0 && (
+        <ArgsItems isShowing={showArgs} args={argsEntries} />
+      )}
+
+      {outputEntries.length > 0 && (
+        <OutputItems isShowing={showOutput} output={outputEntries} />
+      )}
 
       {isToggleable && (
         <div
