@@ -1,11 +1,13 @@
 import {
   ArrowDownOnSquareIcon,
+  ChatBubbleLeftEllipsisIcon,
   PencilSquareIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { BaseSessionMetadata } from "core";
+import { renderChatMessage } from "core/util/messageContent";
 import { getUriPathBasename } from "core/util/uri";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "..";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
@@ -22,6 +24,8 @@ import HeaderButtonWithToolTip from "../gui/HeaderButtonWithToolTip";
 import { ToolTip } from "../gui/Tooltip";
 
 const shareSessionSupported = isShareSessionSupported();
+
+const MAX_PREVIEW_LENGTH = 10000;
 
 export function HistoryTableRow({
   sessionMetadata,
@@ -40,6 +44,10 @@ export function HistoryTableRow({
     sessionMetadata.title,
   );
   const currentSessionId = useAppSelector((state) => state.session.id);
+
+  const [previewText, setPreviewText] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const previewLoadedRef = useRef(false);
 
   useEffect(() => {
     setSessionTitleEditValue(sessionMetadata.title);
@@ -74,6 +82,32 @@ export function HistoryTableRow({
     } else if (e.key === "Escape") {
       setSessionTitleEditValue(sessionMetadata.title);
       setEditing(false);
+    }
+  };
+
+  const handlePreviewMouseEnter = async () => {
+    if (previewLoadedRef.current) return;
+    previewLoadedRef.current = true;
+    setPreviewLoading(true);
+    try {
+      const session = await getSession(ideMessenger, sessionMetadata.sessionId);
+      const firstUserMessage = (session.history ?? []).find(
+        (item) => item.message.role === "user",
+      );
+      if (firstUserMessage) {
+        let text = renderChatMessage(firstUserMessage.message) ?? "";
+        if (text.length > MAX_PREVIEW_LENGTH) {
+          text = text.slice(0, MAX_PREVIEW_LENGTH) + "\n…";
+        }
+        setPreviewText(text);
+      } else {
+        setPreviewText("");
+      }
+    } catch {
+      setPreviewText(null);
+      previewLoadedRef.current = false;
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -151,6 +185,35 @@ export function HistoryTableRow({
         <td className="bg-input absolute right-2 top-12 ml-auto flex -translate-y-1/2 transform items-center gap-x-1 rounded-full px-2 py-1 shadow-md">
           {
             <>
+              <ToolTip
+                place="bottom"
+                offset={10}
+                style={{
+                  maxWidth: "50vw",
+                  maxHeight: "40vh",
+                  overflowY: "auto",
+                  textAlign: "left",
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                  fontSize: "12px",
+                  padding: "8px 12px",
+                }}
+                content={
+                  previewLoading
+                    ? "Loading…"
+                    : previewText
+                      ? previewText
+                      : "No preview available"
+                }
+              >
+                <button
+                  onMouseEnter={handlePreviewMouseEnter}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-description-muted hover:text-foreground flex h-6 w-6 items-center justify-center rounded-md transition-colors"
+                >
+                  <ChatBubbleLeftEllipsisIcon width="1em" height="1em" />
+                </button>
+              </ToolTip>
               <HeaderButtonWithToolTip
                 text="Edit"
                 onClick={async (e) => {
