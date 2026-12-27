@@ -998,7 +998,7 @@ export abstract class BaseLLM implements ILLM {
     let usage: Usage | null = null;
 
     if (chunk.role === "assistant") {
-      completion.push(this._formatChatMessage(chunk));
+      completion.push(renderChatMessage(chunk));
     } else if (chunk.role === "thinking" && typeof chunk.content === "string") {
       thinking.push(chunk.content);
     }
